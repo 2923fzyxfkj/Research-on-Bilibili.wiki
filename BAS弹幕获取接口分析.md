@@ -1,6 +1,6 @@
 # BAS 弹幕（mode 9）数据链路逆向报告
 
-> 所属项目：[Research-on-Bilibili](https://github.com/2923fzyxfkj/Research-on-Bilibili)
+> 本文档为 [此项目](https://github.com/2923fzyxfkj/Research-on-Bilibili/tree/main/api-research/BAS_acquisition_interface) 的 README 文档
 
 ## 样本说明
 
