@@ -1,18 +1,19 @@
-# BAS 弹幕（mode8/9）逆向分析报告
+# BAS 弹幕（mode 9）数据链路逆向报告
 
-## 样例视频
+> 所属项目：[Research-on-Bilibili](https://github.com/2923fzyxfkj/Research-on-Bilibili)
 
-| 项       | 值                                                   |
-| ------- | --------------------------------------------------- |
-| 链接      | <https://www.bilibili.com/video/BV1sSH76EE5y>       |
-| BV号     | `BV1sSH76EE5y`                                      |
-| aid     | `117382831934012`                                   |
-| cid     | `42460317720`                                       |
-| 时长      | 105 s                                               |
-| 弹幕内容    | UP `bilibili@mtdcmz` 用 BAS 弹幕发布的 **Flappy Sina** 游戏 |
-| BAS 弹幕数 | 3 条（mode 9 @0.1s / 0.2s / 103s）                     |
+## 样本说明
 
-本报告所有接口、字段、脚本片段均以该视频为唯一样本得出。
+本文所有字段编号、接口路径、脚本片段均取自一个公开的 BAS 弹幕样例（UP 用 BAS 弹幕发布了一个 Flappy 小游戏，3 条 mode 9 弹幕）。为避免泄露无关信息，**具体视频号 / aid / cid 已隐去**，读者可自行找任意含 BAS 弹幕的视频复现。
+
+唯一需要读者自行确定的关键参数是**目标视频的 `oid`（即 cid，不是 aid）**：
+
+```
+oid = 该分P 的 cid
+pid = 视频的 aid
+```
+
+获取方式：访问视频页 → `window.__INITIAL_STATE__` 中 `videoData.cid` / `videoData.aid`；或调 `x/web-interface/view?bvid=<BV号>`。
 
 ---
 
@@ -173,15 +174,15 @@ encWbiKeys   = { wbiImgKey, wbiSubKey }
 ### 3.3 实际抓取命令
 
 ```bash
-CID=42460317720
-AID=117382831934012
+CID=<目标分P 的 cid>
+AID=<视频 aid>
 SD=$(python -c "import urllib.parse;print(urllib.parse.unquote(open('sessdata.txt').read().strip()))")
 
 # 通道 A
-curl -s --compressed "https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?type=1&oid=$CID&pid=$AID&segment_index=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/BV1sSH76EE5y" -H "Cookie: SESSDATA=$SD" -o wbi_seg1.so
+curl -s --compressed "https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?type=1&oid=$CID&pid=$AID&segment_index=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/<BV号>" -H "Cookie: SESSDATA=$SD" -o wbi_seg1.so
 
 # 通道 B 索引
-curl -s --compressed "https://api.bilibili.com/x/v2/dm/web/view?oid=$CID&type=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/BV1sSH76EE5y" -H "Cookie: SESSDATA=$SD" -o dm_web_view.json
+curl -s --compressed "https://api.bilibili.com/x/v2/dm/web/view?oid=$CID&type=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/<BV号>" -H "Cookie: SESSDATA=$SD" -o dm_web_view.json
 
 # 通道 B 实体（无需 Cookie）
 curl -s --compressed "https://i0.hdslb.com/bfs/dm/94500c96dbc4bab65221bd4609fade4a7b2cf7ed.bin" -H "Referer: https://www.bilibili.com/" -o bas.bin
@@ -265,7 +266,7 @@ if (!Global._get("fs_running"))
     tPrompt.x = (Player.width - tPrompt.width) / 2;
     tPrompt.y = Player.height * 0.5;
 
-    var tCredit = $.createComment("2026 bilibili@mtdcmz", {x:0, y:0, lifeTime:0, fontsize:16, color:0xFFFFFF});
+    var tCredit = $.createComment("made by some UP", {x:0, y:0, lifeTime:0, fontsize:16, color:0xFFFFFF});
     tCredit.x = (Player.width - tCredit.width) / 2;
     tCredit.y = Player.height * 0.85;
 
@@ -337,18 +338,17 @@ Player.seek(300);
 
 ## 六、坑位记录
 
-| 坑                             | 现象                                                                  | 正解                                                                           |
-| ----------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **下载 core.js 得 0 字节**         | HTTP 200但 size=0                                                    | curl 必须加 `--compressed`，否则响应体是空的                                             |
-| **`oid` 误用 aid**              | HTTP 200，0 字节                                                       | `oid` 是**cid**，不是 aid                                                        |
-| **老接口全部被拦**                   | `x/v2/dm/list` / `history` / `web/list` / `web/history` 返回 HTML 风控页 | 换新版路径 + 加 `.so` 后缀                                                           |
-| **`json.loads` 报 Extra data** | JSON 后跟 protobuf 尾部                                                 | 用 `json.JSONDecoder().raw_decode()`                                          |
-| **gzip 解压失败**                 | 首字节 `baa7e7ad`，不是 `1f 8b 08`                                        | gzip 头在**offset +34** 处，用 `bytes.find(b'\x1f\x8b\x08')` 定位                   |
-| **XML `p` 属性误当 id**           | 第 1 位不是 id                                                          | 格式为 `id,pool,time,mode,fontsize,color,ctime,weight,midHash`，**第 4 位才是 mode** |
-| **WBI 接口返回 HTML**             | 误判为签名错误                                                             | 缺 `buvid3` 设备指纹，补上即返回 `{"code":0}`                                           |
-| **`core.js` 单行压缩**            | Grep 只返回 1 行超长内容                                                    | 用 Python 正则切片读带上下文的片段                                                        |
 
-
+| 坑 | 现象 | 正解 |
+|---|---|---|
+| **下载 core.js 得 0 字节** | HTTP 200但 size=0 | curl 必须加 `--compressed`，否则响应体是空的 |
+| **`oid` 误用 aid** | HTTP 200，0 字节 | `oid` 是**cid**，不是 aid |
+| **老接口全部被拦** | `x/v2/dm/list` / `history` / `web/list` / `web/history` 返回 HTML 风控页 | 换新版路径 + 加 `.so` 后缀 |
+| **`json.loads` 报 Extra data** | JSON 后跟 protobuf 尾部 | 用 `json.JSONDecoder().raw_decode()` |
+| **gzip 解压失败** | 首字节 `baa7e7ad`，不是 `1f 8b 08` | gzip 头在**offset +34** 处，用 `bytes.find(b'\x1f\x8b\x08')` 定位 |
+| **XML `p` 属性误当 id** | 第 1 位不是 id | 格式为 `id,pool,time,mode,fontsize,color,ctime,weight,midHash`，**第 4 位才是 mode** |
+| **WBI 接口返回 HTML** | 误判为签名错误 | 缺 `buvid3` 设备指纹，补上即返回 `{"code":0}` |
+| **`core.js` 单行压缩** | Grep 只返回 1 行超长内容 | 用 Python 正则切片读带上下文的片段 |
 
 ---
 
@@ -361,7 +361,34 @@ Player.seek(300);
 
 ---
 
-## 附录：[产物清单](https://github.com/2923fzyxfkj/Research-on-Bilibili/tree/main/api-research/BAS_acquisition_interface)
+## 八、遗留问题与研究方向
+
+本报告范围限定在**数据链路**：BAS 弹幕存在哪、走什么接口、什么编码。以下为该范围内尚未验证的问题，以及超出本报告范围的延伸方向。
+
+### 本范围内的未验证点
+
+- **`specialDms` 是否支持多URL** —— 本次样本 `dm/web/view` 的 field #6 只返回 1 条 CDN 直链，接口层是否支持数组、多条时如何合并，未验证
+- **field #5 / #8 / #10 / #12 语义** —— `#8 = 816`疑似总弹幕数（与通道 A 的793 条是否口径一致未知）；`#5` 为一段嵌套 protobuf（疑为弹幕展示提示配置），未解码
+- **CDN 直链的有效期与防盗** —— 直链是内容哈希命名，是否永久有效、能否被撤销，未验证
+- **mode 8 与 mode 9 的关系** —— 本样本 3 条全为 mode 9。mode 8 是否同样承载 BAS 脚本、两者是否存在行为差异，需要另找样本验证
+
+### 超出本报告范围
+
+以下属于 **mode8 / M8v1 解释器与运行时语义**范畴，是独立的研究课题，本报告不涉及：
+
+- M8v1 解释器所在资源包定位（对 `createComment` / `keyTrigger` / `ScriptManager` / `Bitmap` 在 `core.js` 中全部零命中）
+- `Player.seek(300)` 的跨分 P 行为边界
+- `Bitmap.createBitmapData` + `setPixels` 原生位图操作的内存安全边界
+- `Global._set` 跨脚本共享的隔离性
+- 首行 `//M8v1` 版本标记的协商机制
+
+### 顺带记录的技术障碍
+
+`GET /x/player/wbi/v2`（本可用于探测播放器额外资源引用）直接返回 **HTTP 412**，需完整 WBI 签名 + `buvid3` 设备指纹 + 合法 Referer 三者齐备。本次未打通这条链路。
+
+---
+
+## 附录：产物清单
 
 | 文件 | 大小 | 内容 |
 |---|---|---|
