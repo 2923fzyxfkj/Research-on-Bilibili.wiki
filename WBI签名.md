@@ -1,9 +1,11 @@
-> 本文档为[此项目](https://github.com/2923fzyxfkj/Research-on-Bilibili/tree/main/api-research/wbi_sign)的README文档
-
 # B 站 WBI 签名机制逆向报告
 
-> **目标**：完整拆解 B 站 Web 端开放 API 的统一鉴权层 WBI，产出可独立复现的实现。  
-> **日期**：2026-10-18  
+> 本文档为 [此项目](https://github.com/2923fzyxfkj/Research-on-Bilibili/tree/main/api-research/wbi_sign) 的 README 文档
+
+> **目标**：完整拆解 B 站 Web 端开放 API 的统一鉴权层 WBI，产出可独立复现的实现。
+>   
+> **日期**：2026-10-18
+>   
 > **结论状态**：已端到端验证，服务端返回 `{"code":0,"message":"OK"}`
 
 ---
@@ -29,11 +31,11 @@ POST https://api.bilibili.com/x/v2/dm/post
 
 查询串：
   web_location=1315873
-  csrf=<保密>
+  csrf=<你的 bili_jct>
   dm_img_list=
 
 表单体：
-  type=1&oid=42844685719&aid=117461215156217
+  type=1&oid=<cid>&aid=<aid>
   &progress=80865&color=1&fontsize=1&pool=2&mode=9
   &rnd=2&plat=1&msg=<URL-encoded>&statistics={...}&csrf=<同上>
 ```
@@ -386,7 +388,8 @@ $ curl "https://api.bilibili.com/x/space/wbi/arc/search?mid=1&ps=5&w_rid=1525ca.
 
 **结论**：
 
-> 返回 HTML = WAF 层拦截 → 检查设备指纹（`buvid3` / `b_nut` / 完整浏览器 UA）  
+> 返回 HTML = WAF 层拦截 → 检查设备指纹（`buvid3` / `b_nut` / 完整浏览器 UA）
+>   
 > 返回 JSON 但 `code ≠ 0` → 才轮到检查签名
 
 **排查价值**：这个陷阱极易让人反复调试本已正确的签名算法，白白浪费大量时间。**必须先做对照实验分离变量。**
@@ -427,6 +430,7 @@ error: cannot find attribute `arg` in this scope
 
 ## 6. 安全性评估
 
+
 | 机制          | 强度    | 说明                     |
 | ----------- | ----- | ---------------------- |
 | 密钥每日轮换      | 中     | 抬高长期硬编码的维护成本           |
@@ -450,17 +454,37 @@ WBI 横跨整个 Web 端，拆通之后以下场景可直接受益：
 - 直播弹幕收发（`api.live.bilibili.com/msg/send`）
 - 各类榜单、搜索接口
 
-
 **注意区分两套签名机制**：
 
-| | Web 端 | APP 端 |
-|---|---|---|
-| 机制 | WBI | appkey + appsec |
-| 摘要 | MD5 | HMAC-SHA256 |
-| 密钥来源 | 每日轮换的 URL 载体 | 打包在客户端二进制中 |
-| 附加鉴权 | Cookie（SESSDATA） | appkey + sign |
+|      | Web 端            | APP 端           |
+| ---- | ---------------- | --------------- |
+| 机制   | WBI              | appkey + appsec |
+| 摘要   | MD5              | HMAC-SHA256     |
+| 密钥来源 | 每日轮换的 URL 载体     | 打包在客户端二进制中      |
+| 附加鉴权 | Cookie（SESSDATA） | appkey + sign   |
 
 混用二者是常见错误。
+
+---
+
+## 8. 结论与后续
+
+### 已完成
+
+- WBI 算法三步流程完整还原
+- 置换表提取与实现
+- Rust CLI 工具交付
+- 三级验证链通过，含服务端端到端确认
+- 三个实战陷阱记录
+
+### 待办
+
+1. **B 站前端 JS 静态分析** —— 下载 `core.*.js` / `bas.js` 到工作区，定位：
+   - 前端 WBI 签名函数（对照本报告实现，验证算法一致性）
+   - BAS Parser 的 AST 构建流程与语法规则
+   - `mode` 字段的分发逻辑（mode8 / mode9 分支）
+2. **弹幕协议完整梳理** —— 已知 `msg` 明文、`progress` 为毫秒、`mode=9` 为 BAS；下一步确认服务端对 `mode` 的实际处理分支。
+3. **校验层定位** —— 确认 mode8 被拒究竟是纯前端拦截，还是服务端同样校验。这一结论决定"扩展方案"的可行性边界。
 
 ---
 
