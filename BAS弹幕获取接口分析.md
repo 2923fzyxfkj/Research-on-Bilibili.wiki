@@ -2,18 +2,21 @@
 
 > 本文档为 [此项目](https://github.com/2923fzyxfkj/Research-on-Bilibili/tree/main/api-research/BAS_acquisition_interface) 的 README 文档
 
-## 样本说明
+## 样本视频
 
-本文所有字段编号、接口路径、脚本片段均取自一个公开的 BAS 弹幕样例（UP 用 BAS 弹幕发布了一个 Flappy 小游戏，3 条 mode 9 弹幕）。为避免泄露无关信息，**具体视频号 / aid / cid 已隐去**，读者可自行找任意含 BAS 弹幕的视频复现。
+| 项       | 值                                                   |
+| ------- | --------------------------------------------------- |
+| 链接      | <https://www.bilibili.com/video/BV1sSH76EE5y>       |
+| BV号     | `BV1sSH76EE5y`                                      |
+| aid     | `117382831934012`                                   |
+| cid     | `42460317720`                                       |
+| 时长      | 105 s                                               |
+| 弹幕内容    | UP `bilibili@mtdcmz` 用 BAS 弹幕发布的 **Flappy Sina** 游戏 |
+| BAS 弹幕数 | 3 条（mode 9 @0.1s / 0.2s / 103s）                     |
 
-唯一需要读者自行确定的关键参数是**目标视频的 `oid`（即 cid，不是 aid）**：
+本报告所有接口、字段、脚本片段均以该视频为唯一样本得出。
 
-```
-oid = 该分P 的 cid
-pid = 视频的 aid
-```
-
-获取方式：访问视频页 → `window.__INITIAL_STATE__` 中 `videoData.cid` / `videoData.aid`；或调 `x/web-interface/view?bvid=<BV号>`。
+**通用提示**：`oid` 传的是**分P 的 cid，不是 aid**（传错会返回 200 但 0 字节）。取值：视频页 `window.__INITIAL_STATE__.videoData.cid`，或调 `x/web-interface/view?bvid=<BV号>`。
 
 ---
 
@@ -174,15 +177,15 @@ encWbiKeys   = { wbiImgKey, wbiSubKey }
 ### 3.3 实际抓取命令
 
 ```bash
-CID=<目标分P 的 cid>
-AID=<视频 aid>
+CID=42460317720
+AID=117382831934012
 SD=$(python -c "import urllib.parse;print(urllib.parse.unquote(open('sessdata.txt').read().strip()))")
 
 # 通道 A
-curl -s --compressed "https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?type=1&oid=$CID&pid=$AID&segment_index=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/<BV号>" -H "Cookie: SESSDATA=$SD" -o wbi_seg1.so
+curl -s --compressed "https://api.bilibili.com/x/v2/dm/wbi/web/seg.so?type=1&oid=$CID&pid=$AID&segment_index=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/BV1sSH76EE5y" -H "Cookie: SESSDATA=$SD" -o wbi_seg1.so
 
 # 通道 B 索引
-curl -s --compressed "https://api.bilibili.com/x/v2/dm/web/view?oid=$CID&type=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/<BV号>" -H "Cookie: SESSDATA=$SD" -o dm_web_view.json
+curl -s --compressed "https://api.bilibili.com/x/v2/dm/web/view?oid=$CID&type=1&web_location=1315873" -H "User-Agent: Mozilla/5.0 Chrome/120.0.0.0" -H "Referer: https://www.bilibili.com/video/BV1sSH76EE5y" -H "Cookie: SESSDATA=$SD" -o dm_web_view.json
 
 # 通道 B 实体（无需 Cookie）
 curl -s --compressed "https://i0.hdslb.com/bfs/dm/94500c96dbc4bab65221bd4609fade4a7b2cf7ed.bin" -H "Referer: https://www.bilibili.com/" -o bas.bin
@@ -266,7 +269,7 @@ if (!Global._get("fs_running"))
     tPrompt.x = (Player.width - tPrompt.width) / 2;
     tPrompt.y = Player.height * 0.5;
 
-    var tCredit = $.createComment("made by some UP", {x:0, y:0, lifeTime:0, fontsize:16, color:0xFFFFFF});
+    var tCredit = $.createComment("2026 bilibili@mtdcmz", {x:0, y:0, lifeTime:0, fontsize:16, color:0xFFFFFF});
     tCredit.x = (Player.width - tCredit.width) / 2;
     tCredit.y = Player.height * 0.85;
 
