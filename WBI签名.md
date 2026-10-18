@@ -29,7 +29,7 @@ POST https://api.bilibili.com/x/v2/dm/post
 
 查询串：
   web_location=1315873
-  csrf=8bba05601a902237fdff6eb0dc07447d
+  csrf=<保密>
   dm_img_list=
 
 表单体：
