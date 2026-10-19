@@ -1,7 +1,7 @@
 # biliscript 定位过程
 
 > **本文记录**：biliscript 的语法定义是从 M8RE 哪个文件里、怎么挖出来的。  
-> **语言定义本身见** [biliscript 语法参考](todo)。
+> **语言定义本身见** [biliscript 语法参考](https://github.com/2923fzyxfkj/Research-on-Bilibili/wiki/bilibiliscript%E8%AF%AD%E6%B3%95)。
 
 ---
 
